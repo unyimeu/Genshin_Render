@@ -4,6 +4,7 @@
 #include "gloo/cameras/ArcBallCameraNode.hpp"
 #include "gloo/components/CameraComponent.hpp"
 #include "gloo/components/LightComponent.hpp"
+#include "gloo/components/MaterialComponent.hpp"
 #include "gloo/components/RenderingComponent.hpp"
 #include "gloo/components/ShadingComponent.hpp"
 #include "gloo/lights/DirectionalLight.hpp"
@@ -44,9 +45,23 @@ namespace GLOO
     light_node->CreateComponent<LightComponent>(light);
     root.AddChild(std::move(light_node));
 
-    auto model_node = make_unique<SceneNode>();
-    model_node->CreateComponent<ShadingComponent>(std::make_shared<PhongShader>());
-    model_node->CreateComponent<RenderingComponent>(vertex_obj);
-    root.AddChild(std::move(model_node));
+    auto shader = std::make_shared<PhongShader>();
+    if (mesh_data.groups.empty())
+    {
+      auto model_node = make_unique<SceneNode>();
+      model_node->CreateComponent<ShadingComponent>(shader);
+      model_node->CreateComponent<RenderingComponent>(vertex_obj);
+      root.AddChild(std::move(model_node));
+    }
+    for (const MeshGroup &group : mesh_data.groups)
+    {
+      auto group_node = make_unique<SceneNode>();
+      group_node->CreateComponent<ShadingComponent>(shader);
+      auto &rendering = group_node->CreateComponent<RenderingComponent>(vertex_obj);
+      rendering.SetDrawRange(group.start_face_index, group.num_indices);
+      if (group.material != nullptr)
+        group_node->CreateComponent<MaterialComponent>(group.material);
+      root.AddChild(std::move(group_node));
+    }
   }
 } // namespace GLOO
