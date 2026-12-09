@@ -18,10 +18,22 @@ namespace GLOO
         void SetLightSource(const LightComponent &component) const override;
         void SetTransparentPass(bool transparent) const override;
 
+        void SetFace(const Texture *face_texture,
+                     const glm::vec3 &center,
+                     const glm::vec3 &forward,
+                     const glm::vec3 &right,
+                     float half_width);
+
     private:
         void AssociateVertexArray(VertexArray &vertex_array) const;
 
         std::unique_ptr<Texture> ramp_texture_;
+
+        const Texture *face_texture_{nullptr};
+        glm::vec3 face_center_{0.0f};
+        glm::vec3 face_forward_{0.0f, 0.0f, 1.0f};
+        glm::vec3 face_right_{1.0f, 0.0f, 0.0f};
+        float face_half_width_{1.0f};
     };
 } // namespace GLOO
 

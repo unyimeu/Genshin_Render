@@ -1,5 +1,7 @@
 #include "ModelViewerApp.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <map>
 #include <tuple>
 
@@ -61,6 +63,20 @@ namespace GLOO
           counterclockwise++;
       }
       return clockwise > counterclockwise;
+    }
+
+    bool IsFaceMaterialName(const std::string &name)
+    {
+      std::string lower = name;
+      std::transform(lower.begin(), lower.end(), lower.begin(), [](char c)
+                     { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; });
+      const char *face_names[] = {"\u989c", "\u9854", "\u984f", "\u8138", "face"};
+      for (const char *face_name : face_names)
+      {
+        if (lower.find(face_name) != std::string::npos)
+          return true;
+      }
+      return false;
     }
   } // namespace
 
@@ -132,6 +148,47 @@ namespace GLOO
       outline_node->CreateComponent<RenderingComponent>(vertex_obj);
       root.AddChild(std::move(outline_node));
     }
+
+    const MeshGroup *face_group = nullptr;
+    for (const MeshGroup &group : mesh_data.groups)
+    {
+      if (group.material == nullptr || group.material->GetDiffuseTexture() == nullptr)
+        continue;
+      if (!IsFaceMaterialName(group.material_name))
+        continue;
+      if (face_group == nullptr || group.num_indices > face_group->num_indices)
+        face_group = &group;
+    }
+    if (face_group != nullptr && vertex_obj->HasNormals())
+    {
+      const PositionArray &positions = vertex_obj->GetPositions();
+      const NormalArray &normals = vertex_obj->GetNormals();
+      const IndexArray &indices = vertex_obj->GetIndices();
+      size_t start = face_group->start_face_index;
+      size_t end = start + face_group->num_indices;
+
+      glm::vec3 head_center(0.0f), forward(0.0f);
+      for (size_t k = start; k < end; k++)
+      {
+        head_center += positions[indices[k]];
+        forward += normals[indices[k]];
+      }
+      head_center /= static_cast<float>(end - start);
+      forward.y = 0.0f;
+      forward = glm::length(forward) > 1e-6f ? glm::normalize(forward)
+                                             : glm::vec3(0.0f, 0.0f, 1.0f);
+      glm::vec3 right = glm::normalize(glm::cross(glm::vec3(0.0f, 1.0f, 0.0f),
+                                                  forward));
+      float half_width = 1e-4f;
+      for (size_t k = start; k < end; k++)
+      {
+        float x = std::abs(glm::dot(positions[indices[k]] - head_center, right));
+        half_width = std::max(half_width, x);
+      }
+      shader_->SetFace(face_group->material->GetDiffuseTexture().get(),
+                       head_center, forward, right, half_width);
+    }
+
     for (const MeshGroup &group : mesh_data.groups)
     {
       auto group_node = make_unique<SceneNode>();

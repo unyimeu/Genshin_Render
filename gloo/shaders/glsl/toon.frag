@@ -25,6 +25,12 @@ uniform float rim_threshold;
 uniform float rim_softness;
 uniform float rim_strength;
 
+uniform bool is_face;
+uniform vec3 face_center;
+uniform vec3 face_forward;
+uniform vec3 face_right;
+uniform float face_half_width;
+
 void main() {
     vec4 texel = vec4(base_color, 1.0);
     if (diffuse_texture_enabled) {
@@ -45,9 +51,24 @@ void main() {
     }
 
     vec3 normal = normalize(world_normal);
-    float n_dot_l = dot(normal, normalize(-light_direction));
+    vec3 to_light = normalize(-light_direction);
+    float n_dot_l = dot(normal, to_light);
     float facing_light = n_dot_l;
-    if (occlusion_enabled) {
+    if (is_face) {
+        vec3 light_flat = vec3(to_light.x, 0.0, to_light.z);
+        if (length(light_flat) < 1e-4) {
+            light_flat = face_forward;
+        }
+        light_flat = normalize(light_flat);
+        float front = dot(face_forward, light_flat);
+        float side = dot(face_right, light_flat);
+        float across = dot(world_position - face_center, face_right) /
+                       face_half_width;
+        if (side < 0.0) {
+            across = -across;
+        }
+        n_dot_l = (across + front) * 2.0;
+    } else if (occlusion_enabled) {
         n_dot_l -= occlusion_strength * (1.0 - occlusion);
     }
     float ramp_position = clamp(n_dot_l * 0.5 + 0.5, 0.0, 1.0);
@@ -60,6 +81,9 @@ void main() {
     float rim = smoothstep(rim_threshold - rim_softness,
                            rim_threshold + rim_softness, edge);
     rim *= smoothstep(0.0, 0.1, facing_light);
+    if (is_face) {
+        rim = 0.0;
+    }
     color += texel.rgb * rim * rim_strength * light_color;
 
     frag_color = vec4(color, alpha);

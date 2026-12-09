@@ -43,6 +43,19 @@ namespace GLOO
         ramp_texture_->UpdateImage(ramp);
     }
 
+    void ToonShader::SetFace(const Texture *face_texture,
+                             const glm::vec3 &center,
+                             const glm::vec3 &forward,
+                             const glm::vec3 &right,
+                             float half_width)
+    {
+        face_texture_ = face_texture;
+        face_center_ = center;
+        face_forward_ = forward;
+        face_right_ = right;
+        face_half_width_ = half_width;
+    }
+
     void ToonShader::AssociateVertexArray(VertexArray &vertex_array) const
     {
         if (!vertex_array.HasPositionBuffer())
@@ -119,6 +132,14 @@ namespace GLOO
         SetUniform("rim_threshold", kRimThreshold);
         SetUniform("rim_softness", kRimSoftness);
         SetUniform("rim_strength", kRimStrength);
+
+        bool is_face = face_texture_ != nullptr &&
+                       diffuse_texture.get() == face_texture_;
+        SetUniform("is_face", is_face ? 1 : 0);
+        SetUniform("face_center", face_center_);
+        SetUniform("face_forward", face_forward_);
+        SetUniform("face_right", face_right_);
+        SetUniform("face_half_width", face_half_width_);
     }
 
     void ToonShader::SetCamera(const CameraComponent &camera) const
