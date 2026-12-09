@@ -51,6 +51,9 @@ namespace GLOO
         {
             return GL_NONE;
         }
+        virtual void SetSceneDepth(const Texture &depth_texture) const
+        {
+        }
 
     protected:
         // Protected because only shader subclasses have information to the names.

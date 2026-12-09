@@ -48,6 +48,12 @@ namespace GLOO
     // To render a quad on in the lower-left of the screen, you can assign texture
     // to quad_ created below and then call quad_->GetVertexArray().Render().
     quad_ = PrimitiveFactory::CreateQuad();
+
+    scene_depth_tex_ = make_unique<Texture>(TextureConfig{
+        {GL_TEXTURE_MIN_FILTER, GL_NEAREST},
+        {GL_TEXTURE_MAG_FILTER, GL_NEAREST},
+        {GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE},
+        {GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE}});
   }
 
   void Renderer::SetRenderingOptions() const
@@ -151,6 +157,19 @@ namespace GLOO
       }
     }
 
+    GLint viewport[4];
+    GL_CHECK(glGetIntegerv(GL_VIEWPORT, viewport));
+    glm::ivec2 viewport_size(viewport[2], viewport[3]);
+    scene_depth_tex_->BindToUnit(2);
+    if (viewport_size != scene_depth_size_)
+    {
+      scene_depth_tex_->Reserve(GL_DEPTH_COMPONENT24, viewport_size.x,
+                                viewport_size.y, GL_DEPTH_COMPONENT, GL_FLOAT);
+      scene_depth_size_ = viewport_size;
+    }
+    GL_CHECK(glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, viewport[0],
+                                 viewport[1], viewport_size.x, viewport_size.y));
+
     // The real shadow map/Phong shading passes.
     for (size_t light_id = 0; light_id < light_ptrs.size(); light_id++)
     {
@@ -182,6 +201,7 @@ namespace GLOO
         // Set various uniform variables in the shaders.
         shader->SetTargetNode(node, pr.second);
         shader->SetCamera(*camera);
+        shader->SetSceneDepth(*scene_depth_tex_);
 
         LightComponent &light = *light_ptrs.at(light_id);
         shader->SetLightSource(light);
@@ -209,6 +229,7 @@ namespace GLOO
       SetFaceCulling(shader);
       shader->SetTargetNode(node, pr.second);
       shader->SetCamera(*camera);
+      shader->SetSceneDepth(*scene_depth_tex_);
       shader->SetTransparentPass(true);
 
       for (size_t light_id = 0; light_id < light_ptrs.size(); light_id++)

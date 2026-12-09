@@ -20,9 +20,14 @@ uniform sampler2D ramp_texture;
 uniform bool occlusion_enabled;
 uniform float occlusion_strength;
 
-uniform vec3 camera_position;
-uniform float rim_threshold;
-uniform float rim_softness;
+uniform mat4 view_matrix;
+uniform mat4 projection_matrix;
+uniform float viewport_width;
+uniform float viewport_height;
+uniform bool scene_depth_enabled;
+uniform sampler2D scene_depth;
+uniform float rim_offset_pixels;
+uniform float rim_depth_ratio;
 uniform float rim_strength;
 
 uniform bool is_face;
@@ -30,6 +35,13 @@ uniform vec3 face_center;
 uniform vec3 face_forward;
 uniform vec3 face_right;
 uniform float face_half_width;
+
+float LinearDepth(float depth) {
+    float near = projection_matrix[3][2] / (projection_matrix[2][2] - 1.0);
+    float far = projection_matrix[3][2] / (projection_matrix[2][2] + 1.0);
+    float ndc_z = depth * 2.0 - 1.0;
+    return 2.0 * near * far / (far + near - ndc_z * (far - near));
+}
 
 void main() {
     vec4 texel = vec4(base_color, 1.0);
@@ -76,10 +88,18 @@ void main() {
 
     vec3 color = texel.rgb * ramp * light_color;
 
-    vec3 view_dir = normalize(camera_position - world_position);
-    float edge = 1.0 - max(dot(normal, view_dir), 0.0);
-    float rim = smoothstep(rim_threshold - rim_softness,
-                           rim_threshold + rim_softness, edge);
+    float rim = 0.0;
+    vec2 screen_direction = (mat3(view_matrix) * normal).xy;
+    if (scene_depth_enabled && length(screen_direction) > 1e-4) {
+        vec2 viewport_size = vec2(viewport_width, viewport_height);
+        vec2 sample_position = gl_FragCoord.xy +
+                               normalize(screen_direction) * rim_offset_pixels;
+        float depth_here = LinearDepth(gl_FragCoord.z);
+        float depth_there =
+            LinearDepth(texture(scene_depth, sample_position / viewport_size).r);
+        float depth_jump = (depth_there - depth_here) / depth_here;
+        rim = smoothstep(rim_depth_ratio, rim_depth_ratio * 2.0, depth_jump);
+    }
     rim *= smoothstep(0.0, 0.1, facing_light);
     if (is_face) {
         rim = 0.0;

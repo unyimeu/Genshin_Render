@@ -17,6 +17,7 @@ namespace GLOO
         void SetCamera(const CameraComponent &camera) const override;
         void SetLightSource(const LightComponent &component) const override;
         void SetTransparentPass(bool transparent) const override;
+        void SetSceneDepth(const Texture &depth_texture) const override;
 
         void SetFace(const Texture *face_texture,
                      const glm::vec3 &center,
