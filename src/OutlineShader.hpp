@@ -19,28 +19,8 @@ namespace GLOO
             return true;
         }
 
-        void SetWidth(float width)
-        {
-            width_ = width;
-        }
-        float GetWidth() const
-        {
-            return width_;
-        }
-        void SetBrightness(float brightness)
-        {
-            brightness_ = brightness;
-        }
-        float GetBrightness() const
-        {
-            return brightness_;
-        }
-
     private:
         void AssociateVertexArray(VertexArray &vertex_array) const;
-
-        float width_{2.0f};
-        float brightness_{0.35f};
     };
 } // namespace GLOO
 

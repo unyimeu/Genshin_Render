@@ -10,6 +10,12 @@
 
 namespace GLOO
 {
+    namespace
+    {
+        const float kOutlineWidth = 2.0f;
+        const float kOutlineBrightness = 0.35f;
+    } // namespace
+
     OutlineShader::OutlineShader()
         : ShaderProgram(std::unordered_map<GLenum, std::string>{
               {GL_VERTEX_SHADER, "outline.vert"},
@@ -87,8 +93,8 @@ namespace GLOO
         }
         SetUniform("transparent_pass", 0);
 
-        SetUniform("outline_width", width_);
-        SetUniform("outline_brightness", brightness_);
+        SetUniform("outline_width", kOutlineWidth);
+        SetUniform("outline_brightness", kOutlineBrightness);
     }
 
     void OutlineShader::SetCamera(const CameraComponent &camera) const

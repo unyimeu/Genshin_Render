@@ -1,5 +1,8 @@
 #include "ModelViewerApp.hpp"
 
+#include <map>
+#include <tuple>
+
 #include "gloo/MeshLoader.hpp"
 #include "gloo/external.hpp"
 #include "gloo/cameras/ArcBallCameraNode.hpp"
@@ -13,6 +16,34 @@
 
 namespace GLOO
 {
+  namespace
+  {
+    std::vector<glm::vec3> ComputeSmoothNormals(const PositionArray &positions,
+                                                const NormalArray &normals)
+    {
+      std::map<std::tuple<float, float, float>, glm::vec3> sums;
+      for (size_t i = 0; i < positions.size(); i++)
+      {
+        const glm::vec3 &p = positions[i];
+        auto key = std::make_tuple(p.x, p.y, p.z);
+        auto itr = sums.find(key);
+        if (itr == sums.end())
+          sums[key] = normals[i];
+        else
+          itr->second += normals[i];
+      }
+      std::vector<glm::vec3> smooth(positions.size());
+      for (size_t i = 0; i < positions.size(); i++)
+      {
+        const glm::vec3 &p = positions[i];
+        glm::vec3 sum = sums[std::make_tuple(p.x, p.y, p.z)];
+        float len = glm::length(sum);
+        smooth[i] = len > 1e-6f ? sum / len : normals[i];
+      }
+      return smooth;
+    }
+  } // namespace
+
   ModelViewerApp::ModelViewerApp(const std::string &app_name,
                                  glm::ivec2 window_size,
                                  const std::string &model_path)
@@ -30,9 +61,11 @@ namespace GLOO
       std::vector<float> occlusion = ComputeVertexOcclusion(
           vertex_obj->GetPositions(), vertex_obj->GetNormals(),
           vertex_obj->GetIndices());
+      std::vector<glm::vec3> smooth_normals = ComputeSmoothNormals(
+          vertex_obj->GetPositions(), vertex_obj->GetNormals());
       auto colors = make_unique<ColorArray>();
-      for (float o : occlusion)
-        colors->emplace_back(o, o, o, 1.0f);
+      for (size_t i = 0; i < occlusion.size(); i++)
+        colors->emplace_back(occlusion[i], smooth_normals[i]);
       vertex_obj->UpdateColors(std::move(colors));
     }
 
@@ -59,12 +92,19 @@ namespace GLOO
     root.AddChild(std::move(light_node));
 
     shader_ = std::make_shared<ToonShader>();
+    outline_shader_ = std::make_shared<OutlineShader>();
     if (mesh_data.groups.empty())
     {
       auto model_node = make_unique<SceneNode>();
       model_node->CreateComponent<ShadingComponent>(shader_);
       model_node->CreateComponent<RenderingComponent>(vertex_obj);
       root.AddChild(std::move(model_node));
+
+      auto outline_node = make_unique<SceneNode>();
+      outline_node->CreateComponent<ShadingComponent>(outline_shader_);
+      outline_node->CreateComponent<RenderingComponent>(vertex_obj);
+      outline_nodes_.push_back(outline_node.get());
+      root.AddChild(std::move(outline_node));
     }
     for (const MeshGroup &group : mesh_data.groups)
     {
@@ -72,47 +112,32 @@ namespace GLOO
       group_node->CreateComponent<ShadingComponent>(shader_);
       auto &rendering = group_node->CreateComponent<RenderingComponent>(vertex_obj);
       rendering.SetDrawRange(group.start_face_index, group.num_indices);
+
+      auto outline_node = make_unique<SceneNode>();
+      outline_node->CreateComponent<ShadingComponent>(outline_shader_);
+      auto &outline_rendering =
+          outline_node->CreateComponent<RenderingComponent>(vertex_obj);
+      outline_rendering.SetDrawRange(group.start_face_index, group.num_indices);
+
       if (group.material != nullptr)
       {
         group_node->CreateComponent<MaterialComponent>(group.material);
-        bool seen = false;
-        for (const MaterialEntry &entry : materials_)
-          seen = seen || entry.material == group.material.get();
-        if (!seen)
-          materials_.push_back({group.material_name, group.material.get()});
+        outline_node->CreateComponent<MaterialComponent>(group.material);
       }
       root.AddChild(std::move(group_node));
+      outline_nodes_.push_back(outline_node.get());
+      root.AddChild(std::move(outline_node));
     }
   }
 
   void ModelViewerApp::DrawGUI()
   {
-    ImGui::Begin("Cel shading");
-
-    float strength = shader_->GetOcclusionStrength();
-    if (ImGui::SliderFloat("Crease darkening", &strength, 0.0f, 2.0f))
-      shader_->SetOcclusionStrength(strength);
-
-    for (size_t i = 0; i < materials_.size(); i++)
+    ImGui::Begin("Features");
+    if (ImGui::Checkbox("Outlines", &show_outlines_))
     {
-      ImGui::PushID(static_cast<int>(i));
-      std::string label =
-          "Material " + std::to_string(i + 1) + ": " + materials_[i].name;
-      if (ImGui::TreeNode(label.c_str()))
-      {
-        RampSettings settings = shader_->GetRamp(materials_[i].material);
-        bool changed = ImGui::ColorEdit3("Shadow color", &settings.shadow_tint[0]);
-        changed |= ImGui::SliderFloat("Shadow amount", &settings.threshold,
-                                      0.0f, 1.0f);
-        changed |= ImGui::SliderFloat("Edge softness", &settings.softness,
-                                      0.001f, 0.2f);
-        if (changed)
-          shader_->SetRamp(materials_[i].material, settings);
-        ImGui::TreePop();
-      }
-      ImGui::PopID();
+      for (SceneNode *node : outline_nodes_)
+        node->SetActive(show_outlines_);
     }
-
     ImGui::End();
   }
 } // namespace GLOO

@@ -23,6 +23,22 @@ namespace
 
 namespace GLOO
 {
+  namespace
+  {
+    void SetFaceCulling(const ShaderProgram *shader)
+    {
+      if (shader->CullsFrontFaces())
+      {
+        GL_CHECK(glEnable(GL_CULL_FACE));
+        GL_CHECK(glCullFace(GL_FRONT));
+      }
+      else
+      {
+        GL_CHECK(glDisable(GL_CULL_FACE));
+      }
+    }
+  } // namespace
+
   Renderer::Renderer(Application &application) : application_(application)
   {
     UNUSED(application_);
@@ -124,6 +140,7 @@ namespace GLOO
         ShaderProgram *shader = shading_ptr->GetShaderPtr();
 
         BindGuard shader_bg(shader);
+        SetFaceCulling(shader);
 
         // Set various uniform variables in the shaders.
         shader->SetTargetNode(node, pr.second);
@@ -159,6 +176,7 @@ namespace GLOO
         ShaderProgram *shader = shading_ptr->GetShaderPtr();
 
         BindGuard shader_bg(shader);
+        SetFaceCulling(shader);
 
         // Set various uniform variables in the shaders.
         shader->SetTargetNode(node, pr.second);
@@ -187,6 +205,7 @@ namespace GLOO
       ShaderProgram *shader = shading_ptr->GetShaderPtr();
 
       BindGuard shader_bg(shader);
+      SetFaceCulling(shader);
       shader->SetTargetNode(node, pr.second);
       shader->SetCamera(*camera);
       shader->SetTransparentPass(true);
@@ -202,6 +221,7 @@ namespace GLOO
       }
     }
     GL_CHECK(glBlendFunc(GL_ONE, GL_ONE));
+    GL_CHECK(glDisable(GL_CULL_FACE));
 
     // Re-enable writing to depth buffer.
     GL_CHECK(glDepthMask(GL_TRUE));

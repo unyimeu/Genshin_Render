@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "gloo/Application.hpp"
-#include "gloo/Material.hpp"
+#include "OutlineShader.hpp"
 #include "ToonShader.hpp"
 
 namespace GLOO
@@ -22,15 +22,11 @@ namespace GLOO
     void DrawGUI() override;
 
   private:
-    struct MaterialEntry
-    {
-      std::string name;
-      const Material *material;
-    };
-
     std::string model_path_;
     std::shared_ptr<ToonShader> shader_;
-    std::vector<MaterialEntry> materials_;
+    std::shared_ptr<OutlineShader> outline_shader_;
+    std::vector<SceneNode *> outline_nodes_;
+    bool show_outlines_{true};
   };
 } // namespace GLOO
 

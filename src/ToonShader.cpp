@@ -14,12 +14,10 @@ namespace GLOO
 {
     namespace
     {
-        std::unique_ptr<Texture> MakeRampTexture()
-        {
-            return make_unique<Texture>(TextureConfig{
-                {GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE},
-                {GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE}});
-        }
+        const glm::vec3 kShadowTint(0.75f, 0.68f, 0.78f);
+        const float kShadowThreshold = 0.5f;
+        const float kShadowSoftness = 0.015f;
+        const float kOcclusionStrength = 1.0f;
     } // namespace
 
     ToonShader::ToonShader()
@@ -27,42 +25,19 @@ namespace GLOO
               {GL_VERTEX_SHADER, "toon.vert"},
               {GL_FRAGMENT_SHADER, "toon.frag"}})
     {
-        default_ramp_.texture = MakeRampTexture();
-        UpdateRampTexture(default_ramp_);
-    }
-
-    void ToonShader::UpdateRampTexture(Ramp &ramp)
-    {
         const size_t kRampWidth = 256;
-        const RampSettings &settings = ramp.settings;
-        Image image(kRampWidth, 1);
+        Image ramp(kRampWidth, 1);
         for (size_t i = 0; i < kRampWidth; i++)
         {
             float u = (i + 0.5f) / kRampWidth;
-            float lit = glm::smoothstep(settings.threshold - settings.softness,
-                                        settings.threshold + settings.softness, u);
-            image.SetPixel(i, 0, glm::mix(settings.shadow_tint, glm::vec3(1.0f), lit));
+            float lit = glm::smoothstep(kShadowThreshold - kShadowSoftness,
+                                        kShadowThreshold + kShadowSoftness, u);
+            ramp.SetPixel(i, 0, glm::mix(kShadowTint, glm::vec3(1.0f), lit));
         }
-        ramp.texture->BindToUnit(1);
-        ramp.texture->UpdateImage(image);
-    }
-
-    void ToonShader::SetRamp(const Material *material,
-                             const RampSettings &settings)
-    {
-        Ramp &ramp = ramps_[material];
-        if (ramp.texture == nullptr)
-            ramp.texture = MakeRampTexture();
-        ramp.settings = settings;
-        UpdateRampTexture(ramp);
-    }
-
-    RampSettings ToonShader::GetRamp(const Material *material) const
-    {
-        auto itr = ramps_.find(material);
-        if (itr == ramps_.end())
-            return default_ramp_.settings;
-        return itr->second.settings;
+        ramp_texture_ = make_unique<Texture>(TextureConfig{
+            {GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE},
+            {GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE}});
+        ramp_texture_->UpdateImage(ramp);
     }
 
     void ToonShader::AssociateVertexArray(VertexArray &vertex_array) const
@@ -135,11 +110,9 @@ namespace GLOO
         }
         SetUniform("transparent_pass", 0);
 
-        auto ramp_itr = ramps_.find(material_ptr);
-        const Ramp &ramp = ramp_itr != ramps_.end() ? ramp_itr->second : default_ramp_;
-        ramp.texture->BindToUnit(1);
+        ramp_texture_->BindToUnit(1);
         SetUniform("ramp_texture", 1);
-        SetUniform("occlusion_strength", occlusion_strength_);
+        SetUniform("occlusion_strength", kOcclusionStrength);
     }
 
     void ToonShader::SetCamera(const CameraComponent &camera) const
