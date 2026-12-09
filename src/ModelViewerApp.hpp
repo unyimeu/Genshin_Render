@@ -3,7 +3,6 @@
 
 #include <memory>
 #include <string>
-#include <vector>
 
 #include "gloo/Application.hpp"
 #include "OutlineShader.hpp"
@@ -18,15 +17,10 @@ namespace GLOO
                    const std::string &model_path);
     void SetupScene() override;
 
-  protected:
-    void DrawGUI() override;
-
   private:
     std::string model_path_;
     std::shared_ptr<ToonShader> shader_;
     std::shared_ptr<OutlineShader> outline_shader_;
-    std::vector<SceneNode *> outline_nodes_;
-    bool show_outlines_{true};
   };
 } // namespace GLOO
 

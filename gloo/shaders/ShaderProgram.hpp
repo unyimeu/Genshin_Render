@@ -47,9 +47,9 @@ namespace GLOO
         virtual void SetTransparentPass(bool transparent) const
         {
         }
-        virtual bool CullsFrontFaces() const
+        virtual GLenum GetCulledFace() const
         {
-            return false;
+            return GL_NONE;
         }
 
     protected:

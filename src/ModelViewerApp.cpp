@@ -4,7 +4,6 @@
 #include <tuple>
 
 #include "gloo/MeshLoader.hpp"
-#include "gloo/external.hpp"
 #include "gloo/cameras/ArcBallCameraNode.hpp"
 #include "gloo/components/CameraComponent.hpp"
 #include "gloo/components/LightComponent.hpp"
@@ -41,6 +40,27 @@ namespace GLOO
         smooth[i] = len > 1e-6f ? sum / len : normals[i];
       }
       return smooth;
+    }
+
+    bool TrianglesAreClockwise(const PositionArray &positions,
+                               const NormalArray &normals,
+                               const IndexArray &indices)
+    {
+      size_t clockwise = 0;
+      size_t counterclockwise = 0;
+      for (size_t t = 0; t + 2 < indices.size(); t += 3)
+      {
+        unsigned int a = indices[t], b = indices[t + 1], c = indices[t + 2];
+        glm::vec3 face_direction = glm::cross(positions[b] - positions[a],
+                                              positions[c] - positions[a]);
+        float agreement =
+            glm::dot(face_direction, normals[a] + normals[b] + normals[c]);
+        if (agreement < 0.0f)
+          clockwise++;
+        else if (agreement > 0.0f)
+          counterclockwise++;
+      }
+      return clockwise > counterclockwise;
     }
   } // namespace
 
@@ -93,6 +113,12 @@ namespace GLOO
 
     shader_ = std::make_shared<ToonShader>();
     outline_shader_ = std::make_shared<OutlineShader>();
+    if (vertex_obj->HasNormals())
+    {
+      outline_shader_->SetTrianglesClockwise(TrianglesAreClockwise(
+          vertex_obj->GetPositions(), vertex_obj->GetNormals(),
+          vertex_obj->GetIndices()));
+    }
     if (mesh_data.groups.empty())
     {
       auto model_node = make_unique<SceneNode>();
@@ -103,7 +129,6 @@ namespace GLOO
       auto outline_node = make_unique<SceneNode>();
       outline_node->CreateComponent<ShadingComponent>(outline_shader_);
       outline_node->CreateComponent<RenderingComponent>(vertex_obj);
-      outline_nodes_.push_back(outline_node.get());
       root.AddChild(std::move(outline_node));
     }
     for (const MeshGroup &group : mesh_data.groups)
@@ -125,19 +150,7 @@ namespace GLOO
         outline_node->CreateComponent<MaterialComponent>(group.material);
       }
       root.AddChild(std::move(group_node));
-      outline_nodes_.push_back(outline_node.get());
       root.AddChild(std::move(outline_node));
     }
-  }
-
-  void ModelViewerApp::DrawGUI()
-  {
-    ImGui::Begin("Features");
-    if (ImGui::Checkbox("Outlines", &show_outlines_))
-    {
-      for (SceneNode *node : outline_nodes_)
-        node->SetActive(show_outlines_);
-    }
-    ImGui::End();
   }
 } // namespace GLOO

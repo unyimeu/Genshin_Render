@@ -27,14 +27,15 @@ namespace GLOO
   {
     void SetFaceCulling(const ShaderProgram *shader)
     {
-      if (shader->CullsFrontFaces())
+      GLenum culled_face = shader->GetCulledFace();
+      if (culled_face == GL_NONE)
       {
-        GL_CHECK(glEnable(GL_CULL_FACE));
-        GL_CHECK(glCullFace(GL_FRONT));
+        GL_CHECK(glDisable(GL_CULL_FACE));
       }
       else
       {
-        GL_CHECK(glDisable(GL_CULL_FACE));
+        GL_CHECK(glEnable(GL_CULL_FACE));
+        GL_CHECK(glCullFace(culled_face));
       }
     }
   } // namespace

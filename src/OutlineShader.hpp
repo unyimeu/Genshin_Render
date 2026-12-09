@@ -14,13 +14,19 @@ namespace GLOO
         void SetCamera(const CameraComponent &camera) const override;
         void SetLightSource(const LightComponent &component) const override;
         void SetTransparentPass(bool transparent) const override;
-        bool CullsFrontFaces() const override
+        GLenum GetCulledFace() const override
         {
-            return true;
+            return culled_face_;
+        }
+        void SetTrianglesClockwise(bool clockwise)
+        {
+            culled_face_ = clockwise ? GL_BACK : GL_FRONT;
         }
 
     private:
         void AssociateVertexArray(VertexArray &vertex_array) const;
+
+        GLenum culled_face_{GL_FRONT};
     };
 } // namespace GLOO
 
