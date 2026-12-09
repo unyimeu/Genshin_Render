@@ -8,6 +8,7 @@
 #include "gloo/components/RenderingComponent.hpp"
 #include "gloo/components/ShadingComponent.hpp"
 #include "gloo/lights/DirectionalLight.hpp"
+#include "AmbientOcclusion.hpp"
 #include "ToonShader.hpp"
 
 namespace GLOO
@@ -23,6 +24,17 @@ namespace GLOO
 
     MeshData mesh_data = MeshLoader::Import(model_path_);
     std::shared_ptr<VertexObject> vertex_obj = std::move(mesh_data.vertex_obj);
+
+    if (vertex_obj->HasNormals())
+    {
+      std::vector<float> occlusion = ComputeVertexOcclusion(
+          vertex_obj->GetPositions(), vertex_obj->GetNormals(),
+          vertex_obj->GetIndices());
+      auto colors = make_unique<ColorArray>();
+      for (float o : occlusion)
+        colors->emplace_back(o, o, o, 1.0f);
+      vertex_obj->UpdateColors(std::move(colors));
+    }
 
     glm::vec3 min_corner(1e9f), max_corner(-1e9f);
     for (const glm::vec3 &p : vertex_obj->GetPositions())
