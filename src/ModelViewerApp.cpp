@@ -1,0 +1,51 @@
+#include "ModelViewerApp.hpp"
+
+#include "gloo/MeshLoader.hpp"
+#include "gloo/cameras/ArcBallCameraNode.hpp"
+#include "gloo/components/CameraComponent.hpp"
+#include "gloo/components/LightComponent.hpp"
+#include "gloo/components/RenderingComponent.hpp"
+#include "gloo/components/ShadingComponent.hpp"
+#include "gloo/lights/DirectionalLight.hpp"
+#include "gloo/shaders/PhongShader.hpp"
+
+namespace GLOO
+{
+  ModelViewerApp::ModelViewerApp(const std::string &app_name,
+                                 glm::ivec2 window_size)
+      : Application(app_name, window_size) {}
+
+  void ModelViewerApp::SetupScene()
+  {
+    SceneNode &root = scene_->GetRootNode();
+
+    MeshData mesh_data = MeshLoader::Import("linnea/linnea.obj");
+    std::shared_ptr<VertexObject> vertex_obj = std::move(mesh_data.vertex_obj);
+
+    glm::vec3 min_corner(1e9f), max_corner(-1e9f);
+    for (const glm::vec3 &p : vertex_obj->GetPositions())
+    {
+      min_corner = glm::min(min_corner, p);
+      max_corner = glm::max(max_corner, p);
+    }
+    glm::vec3 center = (min_corner + max_corner) / 2.0f;
+    float height = max_corner.y - min_corner.y;
+
+    auto camera_node = make_unique<ArcBallCameraNode>(45.0f, 0.75f, 1.5f * height);
+    camera_node->GetTransform().SetPosition(center);
+    camera_node->Calibrate();
+    scene_->ActivateCamera(camera_node->GetComponentPtr<CameraComponent>());
+    root.AddChild(std::move(camera_node));
+
+    auto light = std::make_shared<DirectionalLight>();
+    light->SetDirection(glm::vec3(-1.0f, -1.0f, -1.0f));
+    auto light_node = make_unique<SceneNode>();
+    light_node->CreateComponent<LightComponent>(light);
+    root.AddChild(std::move(light_node));
+
+    auto model_node = make_unique<SceneNode>();
+    model_node->CreateComponent<ShadingComponent>(std::make_shared<PhongShader>());
+    model_node->CreateComponent<RenderingComponent>(vertex_obj);
+    root.AddChild(std::move(model_node));
+  }
+} // namespace GLOO
