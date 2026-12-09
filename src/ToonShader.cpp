@@ -18,6 +18,9 @@ namespace GLOO
         const float kShadowThreshold = 0.5f;
         const float kShadowSoftness = 0.015f;
         const float kOcclusionStrength = 1.0f;
+        const float kRimThreshold = 0.75f;
+        const float kRimSoftness = 0.02f;
+        const float kRimStrength = 0.35f;
     } // namespace
 
     ToonShader::ToonShader()
@@ -113,12 +116,17 @@ namespace GLOO
         ramp_texture_->BindToUnit(1);
         SetUniform("ramp_texture", 1);
         SetUniform("occlusion_strength", kOcclusionStrength);
+        SetUniform("rim_threshold", kRimThreshold);
+        SetUniform("rim_softness", kRimSoftness);
+        SetUniform("rim_strength", kRimStrength);
     }
 
     void ToonShader::SetCamera(const CameraComponent &camera) const
     {
         SetUniform("view_matrix", camera.GetViewMatrix());
         SetUniform("projection_matrix", camera.GetProjectionMatrix());
+        glm::mat4 camera_to_world = glm::inverse(camera.GetViewMatrix());
+        SetUniform("camera_position", glm::vec3(camera_to_world[3]));
     }
 
     void ToonShader::SetLightSource(const LightComponent &component) const

@@ -20,6 +20,11 @@ uniform sampler2D ramp_texture;
 uniform bool occlusion_enabled;
 uniform float occlusion_strength;
 
+uniform vec3 camera_position;
+uniform float rim_threshold;
+uniform float rim_softness;
+uniform float rim_strength;
+
 void main() {
     vec4 texel = vec4(base_color, 1.0);
     if (diffuse_texture_enabled) {
@@ -41,6 +46,7 @@ void main() {
 
     vec3 normal = normalize(world_normal);
     float n_dot_l = dot(normal, normalize(-light_direction));
+    float facing_light = n_dot_l;
     if (occlusion_enabled) {
         n_dot_l -= occlusion_strength * (1.0 - occlusion);
     }
@@ -48,5 +54,13 @@ void main() {
     vec3 ramp = texture(ramp_texture, vec2(ramp_position, 0.5)).rgb;
 
     vec3 color = texel.rgb * ramp * light_color;
+
+    vec3 view_dir = normalize(camera_position - world_position);
+    float edge = 1.0 - max(dot(normal, view_dir), 0.0);
+    float rim = smoothstep(rim_threshold - rim_softness,
+                           rim_threshold + rim_softness, edge);
+    rim *= smoothstep(0.0, 0.1, facing_light);
+    color += texel.rgb * rim * rim_strength * light_color;
+
     frag_color = vec4(color, alpha);
 }
