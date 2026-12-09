@@ -1,12 +1,20 @@
 #include <chrono>
+#include <iostream>
 
 #include "ModelViewerApp.hpp"
 
 using namespace GLOO;
 
-int main()
+int main(int argc, char **argv)
 {
-    auto app = make_unique<ModelViewerApp>("Final Project", glm::ivec2(1440, 900));
+    if (argc < 2)
+    {
+        std::cerr << "Usage: " << argv[0] << " <model path inside assets>" << std::endl;
+        return 1;
+    }
+
+    auto app = make_unique<ModelViewerApp>("Final Project", glm::ivec2(1440, 900),
+                                           argv[1]);
 
     app->SetupScene();
 

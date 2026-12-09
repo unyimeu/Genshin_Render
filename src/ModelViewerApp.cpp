@@ -12,14 +12,15 @@
 namespace GLOO
 {
   ModelViewerApp::ModelViewerApp(const std::string &app_name,
-                                 glm::ivec2 window_size)
-      : Application(app_name, window_size) {}
+                                 glm::ivec2 window_size,
+                                 const std::string &model_path)
+      : Application(app_name, window_size), model_path_(model_path) {}
 
   void ModelViewerApp::SetupScene()
   {
     SceneNode &root = scene_->GetRootNode();
 
-    MeshData mesh_data = MeshLoader::Import("linnea/linnea.obj");
+    MeshData mesh_data = MeshLoader::Import(model_path_);
     std::shared_ptr<VertexObject> vertex_obj = std::move(mesh_data.vertex_obj);
 
     glm::vec3 min_corner(1e9f), max_corner(-1e9f);
@@ -32,7 +33,7 @@ namespace GLOO
     float height = max_corner.y - min_corner.y;
 
     auto camera_node = make_unique<ArcBallCameraNode>(45.0f, 0.75f, 1.5f * height);
-    camera_node->GetTransform().SetPosition(center);
+    camera_node->GetTransform().SetPosition(-center);
     camera_node->Calibrate();
     scene_->ActivateCamera(camera_node->GetComponentPtr<CameraComponent>());
     root.AddChild(std::move(camera_node));
