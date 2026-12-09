@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <string>
 #include <tuple>
+#include <vector>
 
 #include "gloo/MeshLoader.hpp"
 #include "gloo/cameras/ArcBallCameraNode.hpp"
@@ -65,18 +67,35 @@ namespace GLOO
       return clockwise > counterclockwise;
     }
 
-    bool IsFaceMaterialName(const std::string &name)
+    bool NameContainsAny(const std::string &name,
+                         const std::vector<std::string> &keywords)
     {
       std::string lower = name;
       std::transform(lower.begin(), lower.end(), lower.begin(), [](char c)
                      { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; });
-      const char *face_names[] = {"\u989c", "\u9854", "\u984f", "\u8138", "face"};
-      for (const char *face_name : face_names)
+      for (const std::string &keyword : keywords)
       {
-        if (lower.find(face_name) != std::string::npos)
+        if (lower.find(keyword) != std::string::npos)
           return true;
       }
       return false;
+    }
+
+    bool IsFaceMaterialName(const std::string &name)
+    {
+      return NameContainsAny(name,
+                             {"\u989c", "\u9854", "\u984f", "\u8138", "face"});
+    }
+
+    bool IsHairMaterialName(const std::string &name)
+    {
+      return NameContainsAny(name, {"\u9aea", "\u9aee", "\u53d1", "hair"});
+    }
+
+    bool IsMetalMaterialName(const std::string &name)
+    {
+      return NameContainsAny(name, {"\u9970", "\u98fe", "\u91d1", "\u5fbd",
+                                    "metal", "acc"});
     }
   } // namespace
 
@@ -206,6 +225,10 @@ namespace GLOO
       {
         group_node->CreateComponent<MaterialComponent>(group.material);
         outline_node->CreateComponent<MaterialComponent>(group.material);
+        if (IsHairMaterialName(group.material_name))
+          shader_->AddHairMaterial(group.material.get());
+        else if (IsMetalMaterialName(group.material_name))
+          shader_->AddMetalMaterial(group.material.get());
       }
       root.AddChild(std::move(group_node));
       root.AddChild(std::move(outline_node));

@@ -21,6 +21,9 @@ namespace GLOO
         const float kRimOffsetPixels = 5.0f;
         const float kRimDepthRatio = 0.03f;
         const float kRimStrength = 0.4f;
+        const float kHairBandThreshold = 0.985f;
+        const float kHairHighlightStrength = 0.5f;
+        const float kMetalHighlightStrength = 0.6f;
     } // namespace
 
     ToonShader::ToonShader()
@@ -141,12 +144,20 @@ namespace GLOO
         SetUniform("face_forward", face_forward_);
         SetUniform("face_right", face_right_);
         SetUniform("face_half_width", face_half_width_);
+
+        SetUniform("is_hair", hair_materials_.count(material_ptr) ? 1 : 0);
+        SetUniform("is_metal", metal_materials_.count(material_ptr) ? 1 : 0);
+        SetUniform("hair_band_threshold", kHairBandThreshold);
+        SetUniform("hair_highlight_strength", kHairHighlightStrength);
+        SetUniform("metal_highlight_strength", kMetalHighlightStrength);
     }
 
     void ToonShader::SetCamera(const CameraComponent &camera) const
     {
         SetUniform("view_matrix", camera.GetViewMatrix());
         SetUniform("projection_matrix", camera.GetProjectionMatrix());
+        glm::mat4 camera_to_world = glm::inverse(camera.GetViewMatrix());
+        SetUniform("camera_position", glm::vec3(camera_to_world[3]));
         GLint viewport[4];
         glGetIntegerv(GL_VIEWPORT, viewport);
         SetUniform("viewport_width", static_cast<float>(viewport[2]));

@@ -36,6 +36,13 @@ uniform vec3 face_forward;
 uniform vec3 face_right;
 uniform float face_half_width;
 
+uniform vec3 camera_position;
+uniform bool is_hair;
+uniform bool is_metal;
+uniform float hair_band_threshold;
+uniform float hair_highlight_strength;
+uniform float metal_highlight_strength;
+
 float LinearDepth(float depth) {
     float near = projection_matrix[3][2] / (projection_matrix[2][2] - 1.0);
     float far = projection_matrix[3][2] / (projection_matrix[2][2] + 1.0);
@@ -105,6 +112,29 @@ void main() {
         rim = 0.0;
     }
     color += texel.rgb * rim * rim_strength * light_color;
+
+    if (is_hair && !is_face) {
+        vec3 view_dir = normalize(camera_position - world_position);
+        vec3 half_dir = normalize(to_light + view_dir);
+        vec3 up = vec3(0.0, 1.0, 0.0);
+        vec3 strand = up - normal * dot(normal, up);
+        if (length(strand) > 1e-4) {
+            float t_dot_h = dot(normalize(strand), half_dir);
+            float sin_th = sqrt(max(0.0, 1.0 - t_dot_h * t_dot_h));
+            float band = smoothstep(hair_band_threshold,
+                                    hair_band_threshold + 0.01, sin_th);
+            band *= smoothstep(0.0, 0.1, n_dot_l);
+            color += texel.rgb * band * hair_highlight_strength * light_color;
+        }
+    }
+
+    if (is_metal) {
+        vec3 view_normal = normalize(mat3(view_matrix) * normal);
+        float spot = dot(view_normal, normalize(vec3(-0.3, 0.5, 0.8)));
+        float highlight = smoothstep(0.85, 0.88, spot);
+        color += mix(texel.rgb, vec3(1.0), 0.5) * highlight *
+                 metal_highlight_strength * light_color;
+    }
 
     frag_color = vec4(color, alpha);
 }
