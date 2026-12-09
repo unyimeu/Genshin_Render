@@ -5,6 +5,7 @@ out vec4 frag_color;
 in vec3 world_position;
 in vec3 world_normal;
 in vec2 tex_coord;
+in float occlusion;
 
 uniform vec3 base_color;
 uniform bool diffuse_texture_enabled;
@@ -18,6 +19,8 @@ uniform vec3 light_color;
 uniform float shadow_threshold;
 uniform float shadow_softness;
 uniform vec3 shadow_tint;
+uniform bool occlusion_enabled;
+uniform float occlusion_strength;
 
 void main() {
     vec4 texel = vec4(base_color, 1.0);
@@ -40,6 +43,9 @@ void main() {
 
     vec3 normal = normalize(world_normal);
     float n_dot_l = dot(normal, normalize(-light_direction));
+    if (occlusion_enabled) {
+        n_dot_l -= occlusion_strength * (1.0 - occlusion);
+    }
     float lit = smoothstep(shadow_threshold - shadow_softness,
                            shadow_threshold + shadow_softness, n_dot_l);
 

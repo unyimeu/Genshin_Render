@@ -13,7 +13,7 @@ namespace GLOO
 {
     ToonShader::ToonShader()
         : ShaderProgram(std::unordered_map<GLenum, std::string>{
-              {GL_VERTEX_SHADER, "phong.vert"},
+              {GL_VERTEX_SHADER, "toon.vert"},
               {GL_FRAGMENT_SHADER, "toon.frag"}})
     {
     }
@@ -38,14 +38,24 @@ namespace GLOO
                 vertex_array.LinkTexCoordBuffer(loc);
             }
         }
+        if (vertex_array.HasColorBuffer())
+        {
+            GLint loc = GetAttributeLocation("vertex_color");
+            if (loc != -1)
+            {
+                vertex_array.LinkColorBuffer(loc);
+            }
+        }
     }
 
     void ToonShader::SetTargetNode(const SceneNode &node,
                                    const glm::mat4 &model_matrix) const
     {
-        AssociateVertexArray(node.GetComponentPtr<RenderingComponent>()
-                                 ->GetVertexObjectPtr()
-                                 ->GetVertexArray());
+        VertexArray &vertex_array = node.GetComponentPtr<RenderingComponent>()
+                                        ->GetVertexObjectPtr()
+                                        ->GetVertexArray();
+        AssociateVertexArray(vertex_array);
+        SetUniform("occlusion_enabled", vertex_array.HasColorBuffer() ? 1 : 0);
 
         glm::mat3 normal_matrix =
             glm::transpose(glm::inverse(glm::mat3(model_matrix)));
@@ -81,6 +91,7 @@ namespace GLOO
         SetUniform("shadow_threshold", 0.0f);
         SetUniform("shadow_softness", 0.03f);
         SetUniform("shadow_tint", glm::vec3(0.75f, 0.68f, 0.78f));
+        SetUniform("occlusion_strength", 1.0f);
     }
 
     void ToonShader::SetCamera(const CameraComponent &camera) const
