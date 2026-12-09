@@ -47,6 +47,10 @@ namespace GLOO
         virtual void SetTransparentPass(bool transparent) const
         {
         }
+        virtual bool CullsFrontFaces() const
+        {
+            return false;
+        }
 
     protected:
         // Protected because only shader subclasses have information to the names.

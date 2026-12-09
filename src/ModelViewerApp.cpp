@@ -1,6 +1,7 @@
 #include "ModelViewerApp.hpp"
 
 #include "gloo/MeshLoader.hpp"
+#include "gloo/external.hpp"
 #include "gloo/cameras/ArcBallCameraNode.hpp"
 #include "gloo/components/CameraComponent.hpp"
 #include "gloo/components/LightComponent.hpp"
@@ -9,7 +10,6 @@
 #include "gloo/components/ShadingComponent.hpp"
 #include "gloo/lights/DirectionalLight.hpp"
 #include "AmbientOcclusion.hpp"
-#include "ToonShader.hpp"
 
 namespace GLOO
 {
@@ -58,23 +58,61 @@ namespace GLOO
     light_node->CreateComponent<LightComponent>(light);
     root.AddChild(std::move(light_node));
 
-    auto shader = std::make_shared<ToonShader>();
+    shader_ = std::make_shared<ToonShader>();
     if (mesh_data.groups.empty())
     {
       auto model_node = make_unique<SceneNode>();
-      model_node->CreateComponent<ShadingComponent>(shader);
+      model_node->CreateComponent<ShadingComponent>(shader_);
       model_node->CreateComponent<RenderingComponent>(vertex_obj);
       root.AddChild(std::move(model_node));
     }
     for (const MeshGroup &group : mesh_data.groups)
     {
       auto group_node = make_unique<SceneNode>();
-      group_node->CreateComponent<ShadingComponent>(shader);
+      group_node->CreateComponent<ShadingComponent>(shader_);
       auto &rendering = group_node->CreateComponent<RenderingComponent>(vertex_obj);
       rendering.SetDrawRange(group.start_face_index, group.num_indices);
       if (group.material != nullptr)
+      {
         group_node->CreateComponent<MaterialComponent>(group.material);
+        bool seen = false;
+        for (const MaterialEntry &entry : materials_)
+          seen = seen || entry.material == group.material.get();
+        if (!seen)
+          materials_.push_back({group.material_name, group.material.get()});
+      }
       root.AddChild(std::move(group_node));
     }
+  }
+
+  void ModelViewerApp::DrawGUI()
+  {
+    ImGui::Begin("Cel shading");
+
+    float strength = shader_->GetOcclusionStrength();
+    if (ImGui::SliderFloat("Crease darkening", &strength, 0.0f, 2.0f))
+      shader_->SetOcclusionStrength(strength);
+
+    for (size_t i = 0; i < materials_.size(); i++)
+    {
+      ImGui::PushID(static_cast<int>(i));
+      std::string label =
+          "Material " + std::to_string(i + 1) + ": " + materials_[i].name;
+      if (ImGui::TreeNode(label.c_str()))
+      {
+        RampSettings settings = shader_->GetRamp(materials_[i].material);
+        bool changed = ImGui::ColorEdit3("Shadow color", &settings.shadow_tint[0]);
+        changed |= ImGui::SliderFloat("Shadow amount", &settings.threshold,
+                                      0.0f, 1.0f);
+        changed |= ImGui::SliderFloat("Edge softness", &settings.softness,
+                                      0.001f, 0.2f);
+        if (changed)
+          shader_->SetRamp(materials_[i].material, settings);
+        ImGui::TreePop();
+      }
+      ImGui::PopID();
+    }
+
+    ImGui::End();
   }
 } // namespace GLOO
