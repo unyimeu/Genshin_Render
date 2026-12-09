@@ -8,7 +8,7 @@
 #include "gloo/components/RenderingComponent.hpp"
 #include "gloo/components/ShadingComponent.hpp"
 #include "gloo/lights/DirectionalLight.hpp"
-#include "gloo/shaders/PhongShader.hpp"
+#include "ToonShader.hpp"
 
 namespace GLOO
 {
@@ -40,12 +40,13 @@ namespace GLOO
     root.AddChild(std::move(camera_node));
 
     auto light = std::make_shared<DirectionalLight>();
+    light->SetDiffuseColor(glm::vec3(1.0f));
     light->SetDirection(glm::vec3(-1.0f, -1.0f, -1.0f));
     auto light_node = make_unique<SceneNode>();
     light_node->CreateComponent<LightComponent>(light);
     root.AddChild(std::move(light_node));
 
-    auto shader = std::make_shared<PhongShader>();
+    auto shader = std::make_shared<ToonShader>();
     if (mesh_data.groups.empty())
     {
       auto model_node = make_unique<SceneNode>();
