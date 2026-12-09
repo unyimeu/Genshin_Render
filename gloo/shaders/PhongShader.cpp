@@ -87,6 +87,12 @@ namespace GLOO
     {
       SetUniform("diffuse_texture_enabled", 0);
     }
+    SetUniform("transparent_pass", 0);
+  }
+
+  void PhongShader::SetTransparentPass(bool transparent) const
+  {
+    SetUniform("transparent_pass", transparent ? 1 : 0);
   }
 
   void PhongShader::SetCamera(const CameraComponent &camera) const

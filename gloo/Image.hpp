@@ -69,6 +69,16 @@ namespace GLOO
       }
     }
 
+    bool HasPartialTransparency() const
+    {
+      for (float alpha : alpha_)
+      {
+        if (alpha > 0.02f && alpha < 0.95f)
+          return true;
+      }
+      return false;
+    }
+
     static std::unique_ptr<Image> LoadPNG(const std::string &filename,
                                           bool y_reversed);
     void SavePNG(const std::string &filename) const;

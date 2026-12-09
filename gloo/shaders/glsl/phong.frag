@@ -37,6 +37,7 @@ uniform vec3 camera_position;
 uniform Material material; // material properties of the object
 uniform bool diffuse_texture_enabled;
 uniform sampler2D diffuse_texture;
+uniform bool transparent_pass;
 uniform AmbientLight ambient_light;
 uniform PointLight point_light; 
 uniform DirectionalLight directional_light;
@@ -45,6 +46,18 @@ vec3 CalcPointLight(vec3 normal, vec3 view_dir);
 vec3 CalcDirectionalLight(vec3 normal, vec3 view_dir);
 
 void main() {
+    float alpha = 1.0;
+    if (diffuse_texture_enabled) {
+        alpha = texture(diffuse_texture, tex_coord).a;
+    }
+    if (transparent_pass) {
+        if (alpha >= 0.95 || alpha <= 0.02) {
+            discard;
+        }
+    } else if (alpha < 0.95) {
+        discard;
+    }
+
     vec3 normal = normalize(world_normal);
     vec3 view_dir = normalize(camera_position - world_position);
 
@@ -61,6 +74,8 @@ void main() {
     if (directional_light.enabled) {
         frag_color += vec4(CalcDirectionalLight(normal, view_dir), 1.0);
     }
+
+    frag_color.a = alpha;
 }
 
 vec3 GetAmbientColor() {

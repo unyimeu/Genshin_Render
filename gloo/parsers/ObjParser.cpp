@@ -239,6 +239,7 @@ namespace GLOO
         else if (command == "map_Kd")
         {
           cur_mtl->SetDiffuseTexture(texture);
+          cur_mtl->SetTransparent(img->HasPartialTransparency());
         }
         else
         {
