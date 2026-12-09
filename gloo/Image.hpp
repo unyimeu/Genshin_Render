@@ -9,51 +9,79 @@
 
 #include <glm/glm.hpp>
 
-namespace GLOO {
-class Image {
- public:
-  Image(size_t width, size_t height) {
-    width_ = width;
-    height_ = height;
-    data_.resize(width_ * height_);
-  }
-
-  size_t GetWidth() const {
-    return width_;
-  }
-
-  size_t GetHeight() const {
-    return height_;
-  }
-
-  void SetPixel(size_t x, size_t y, const glm::vec3& color) {
-    if (x < width_ && y < height_) {
-      data_[y * width_ + x] = color;
-    } else {
-      throw std::runtime_error("Unable to set a pixel outside of image range.");
+namespace GLOO
+{
+  class Image
+  {
+  public:
+    Image(size_t width, size_t height)
+    {
+      width_ = width;
+      height_ = height;
+      data_.resize(width_ * height_);
+      alpha_.resize(width_ * height_, 1.0f);
     }
-  }
 
-  const glm::vec3& GetPixel(size_t x, size_t y) const {
-    if (x < width_ && y < height_) {
-      return data_[y * width_ + x];
-    } else {
-      std::cout << "(" << x << "," << y << ")" << std::endl;
-      throw std::runtime_error("Unable to get a pixel outside of image range.");
+    size_t GetWidth() const
+    {
+      return width_;
     }
-  }
 
-  static std::unique_ptr<Image> LoadPNG(const std::string& filename,
-                                        bool y_reversed);
-  void SavePNG(const std::string& filename) const;
-  std::vector<uint8_t> ToByteData() const;
-  std::vector<float> ToFloatData() const;
+    size_t GetHeight() const
+    {
+      return height_;
+    }
 
- private:
-  std::vector<glm::vec3> data_;
-  size_t width_;
-  size_t height_;
-};
-}  // namespace GLOO
+    void SetPixel(size_t x, size_t y, const glm::vec3 &color)
+    {
+      if (x < width_ && y < height_)
+      {
+        data_[y * width_ + x] = color;
+      }
+      else
+      {
+        throw std::runtime_error("Unable to set a pixel outside of image range.");
+      }
+    }
+
+    const glm::vec3 &GetPixel(size_t x, size_t y) const
+    {
+      if (x < width_ && y < height_)
+      {
+        return data_[y * width_ + x];
+      }
+      else
+      {
+        std::cout << "(" << x << "," << y << ")" << std::endl;
+        throw std::runtime_error("Unable to get a pixel outside of image range.");
+      }
+    }
+
+    float GetAlpha(size_t x, size_t y) const
+    {
+      if (x < width_ && y < height_)
+      {
+        return alpha_[y * width_ + x];
+      }
+      else
+      {
+        throw std::runtime_error("Unable to get a pixel outside of image range.");
+      }
+    }
+
+    static std::unique_ptr<Image> LoadPNG(const std::string &filename,
+                                          bool y_reversed);
+    void SavePNG(const std::string &filename) const;
+    std::vector<uint8_t> ToByteData() const;
+    std::vector<uint8_t> ToRGBAByteData() const;
+    std::vector<float> ToFloatData() const;
+
+  private:
+    std::vector<glm::vec3> data_;
+    std::vector<float> alpha_;
+    size_t width_;
+    size_t height_;
+  };
+} // namespace GLOO
 
 #endif
