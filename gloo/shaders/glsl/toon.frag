@@ -16,9 +16,7 @@ uniform bool light_enabled;
 uniform vec3 light_direction;
 uniform vec3 light_color;
 
-uniform float shadow_threshold;
-uniform float shadow_softness;
-uniform vec3 shadow_tint;
+uniform sampler2D ramp_texture;
 uniform bool occlusion_enabled;
 uniform float occlusion_strength;
 
@@ -46,10 +44,9 @@ void main() {
     if (occlusion_enabled) {
         n_dot_l -= occlusion_strength * (1.0 - occlusion);
     }
-    float lit = smoothstep(shadow_threshold - shadow_softness,
-                           shadow_threshold + shadow_softness, n_dot_l);
+    float ramp_position = clamp(n_dot_l * 0.5 + 0.5, 0.0, 1.0);
+    vec3 ramp = texture(ramp_texture, vec2(ramp_position, 0.5)).rgb;
 
-    vec3 shadow_color = texel.rgb * shadow_tint;
-    vec3 color = mix(shadow_color, texel.rgb, lit) * light_color;
+    vec3 color = texel.rgb * ramp * light_color;
     frag_color = vec4(color, alpha);
 }

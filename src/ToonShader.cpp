@@ -6,6 +6,7 @@
 #include "gloo/components/LightComponent.hpp"
 #include "gloo/components/MaterialComponent.hpp"
 #include "gloo/components/RenderingComponent.hpp"
+#include "gloo/Image.hpp"
 #include "gloo/SceneNode.hpp"
 #include "gloo/lights/DirectionalLight.hpp"
 
@@ -16,6 +17,26 @@ namespace GLOO
               {GL_VERTEX_SHADER, "toon.vert"},
               {GL_FRAGMENT_SHADER, "toon.frag"}})
     {
+        ramp_texture_ = make_unique<Texture>(TextureConfig{
+            {GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE},
+            {GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE}});
+        SetRamp(glm::vec3(0.75f, 0.68f, 0.78f), 0.5f, 0.015f);
+    }
+
+    void ToonShader::SetRamp(const glm::vec3 &shadow_tint,
+                             float threshold,
+                             float softness)
+    {
+        const size_t kRampWidth = 256;
+        Image ramp(kRampWidth, 1);
+        for (size_t i = 0; i < kRampWidth; i++)
+        {
+            float u = (i + 0.5f) / kRampWidth;
+            float lit = glm::smoothstep(threshold - softness, threshold + softness, u);
+            ramp.SetPixel(i, 0, glm::mix(shadow_tint, glm::vec3(1.0f), lit));
+        }
+        ramp_texture_->BindToUnit(1);
+        ramp_texture_->UpdateImage(ramp);
     }
 
     void ToonShader::AssociateVertexArray(VertexArray &vertex_array) const
@@ -88,9 +109,8 @@ namespace GLOO
         }
         SetUniform("transparent_pass", 0);
 
-        SetUniform("shadow_threshold", 0.0f);
-        SetUniform("shadow_softness", 0.03f);
-        SetUniform("shadow_tint", glm::vec3(0.75f, 0.68f, 0.78f));
+        ramp_texture_->BindToUnit(1);
+        SetUniform("ramp_texture", 1);
         SetUniform("occlusion_strength", 1.0f);
     }
 
