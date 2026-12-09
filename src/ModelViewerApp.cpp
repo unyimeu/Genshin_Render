@@ -97,9 +97,10 @@ namespace GLOO
     }
     glm::vec3 center = (min_corner + max_corner) / 2.0f;
     float height = max_corner.y - min_corner.y;
+    glm::vec3 face_center(center.x, max_corner.y - 0.085f * height, center.z);
 
-    auto camera_node = make_unique<ArcBallCameraNode>(45.0f, 0.75f, 1.5f * height);
-    camera_node->GetTransform().SetPosition(-center);
+    auto camera_node = make_unique<ArcBallCameraNode>(45.0f, 0.75f, 2.3f * height);
+    camera_node->GetTransform().SetPosition(-face_center);
     camera_node->Calibrate();
     scene_->ActivateCamera(camera_node->GetComponentPtr<CameraComponent>());
     root.AddChild(std::move(camera_node));
