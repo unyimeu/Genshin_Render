@@ -28,15 +28,25 @@ namespace GLOO
     ParsedData data;
     MaterialDict material_dict;
 
-    // Positions, texture coordinates and normals exactly as listed in the file.
-    // In an OBJ file, each face corner can use a different index for each of
-    // these, so below we create one vertex per unique combination that is used.
     std::vector<glm::vec3> file_positions;
     std::vector<glm::vec2> file_tex_coords;
     std::vector<glm::vec3> file_normals;
     std::map<std::tuple<int, int, int>, unsigned int> vertex_indices;
 
     MeshGroup current_group;
+    std::string g_name;
+    auto close_group = [&]()
+    {
+      size_t end = data.indices == nullptr ? 0 : data.indices->size();
+      if (current_group.name != "" && end > current_group.start_face_index)
+      {
+        current_group.num_indices = end - current_group.start_face_index;
+        data.groups.push_back(current_group);
+      }
+      current_group = MeshGroup();
+      current_group.start_face_index = end;
+    };
+
     std::string line;
     while (std::getline(fs, line))
     {
@@ -76,13 +86,12 @@ namespace GLOO
         if (!file_tex_coords.empty() && data.tex_coords == nullptr)
           data.tex_coords = make_unique<TexCoordArray>();
 
-        // Each corner looks like "v", "v/vt", "v//vn" or "v/vt/vn".
         std::vector<unsigned int> corners;
         std::string str;
         while (ss >> str)
         {
           std::vector<std::string> parts = Split(str, '/');
-          // Minus 1 because OBJ indices start with 1. -1 means "not given".
+          // Minus 1 because OBJ indices start with 1.
           int v = std::stoi(parts[0]) - 1;
           int vt = (parts.size() > 1 && !parts[1].empty())
                        ? std::stoi(parts[1]) - 1
@@ -95,12 +104,10 @@ namespace GLOO
           auto itr = vertex_indices.find(key);
           if (itr != vertex_indices.end())
           {
-            // This combination was already turned into a vertex; reuse it.
             corners.push_back(itr->second);
             continue;
           }
 
-          // New combination: add a vertex for it.
           unsigned int index = static_cast<unsigned int>(data.positions->size());
           vertex_indices[key] = index;
           data.positions->push_back(file_positions.at(v));
@@ -113,7 +120,6 @@ namespace GLOO
           corners.push_back(index);
         }
 
-        // Split faces with more than 3 corners into triangles.
         for (size_t k = 1; k + 1 < corners.size(); k++)
         {
           data.indices->push_back(corners[0]);
@@ -123,21 +129,17 @@ namespace GLOO
       }
       else if (command == "g")
       {
-        if (current_group.name != "")
-        {
-          current_group.num_indices =
-              data.indices->size() - current_group.start_face_index;
-          data.groups.push_back(std::move(current_group));
-        }
-        ss >> current_group.name;
-        if (data.indices == nullptr)
-          current_group.start_face_index = 0;
-        else
-          current_group.start_face_index = data.indices->size();
+        std::string material_name = current_group.material_name;
+        close_group();
+        ss >> g_name;
+        current_group.name = g_name;
+        current_group.material_name = material_name;
       }
       else if (command == "usemtl")
       {
+        close_group();
         ss >> current_group.material_name;
+        current_group.name = g_name != "" ? g_name : current_group.material_name;
       }
       else if (command == "mtllib")
       {
@@ -157,12 +159,7 @@ namespace GLOO
       }
     }
 
-    if (current_group.name != "")
-    {
-      current_group.num_indices =
-          data.indices->size() - current_group.start_face_index;
-      data.groups.push_back(std::move(current_group));
-    }
+    close_group();
 
     // Associate materials.
     for (auto &g : data.groups)

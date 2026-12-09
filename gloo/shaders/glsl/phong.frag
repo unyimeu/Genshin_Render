@@ -35,6 +35,8 @@ in vec2 tex_coord;
 uniform vec3 camera_position;
 
 uniform Material material; // material properties of the object
+uniform bool diffuse_texture_enabled;
+uniform sampler2D diffuse_texture;
 uniform AmbientLight ambient_light;
 uniform PointLight point_light; 
 uniform DirectionalLight directional_light;
@@ -66,6 +68,9 @@ vec3 GetAmbientColor() {
 }
 
 vec3 GetDiffuseColor() {
+    if (diffuse_texture_enabled) {
+        return texture(diffuse_texture, tex_coord).rgb;
+    }
     return material.diffuse;
 }
 
@@ -113,4 +118,3 @@ vec3 CalcDirectionalLight(vec3 normal, vec3 view_dir) {
     vec3 final_color = diffuse_color + specular_color;
     return final_color;
 }
-
